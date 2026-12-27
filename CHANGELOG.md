@@ -2,6 +2,13 @@
 
 All notable changes to Media Downloader are documented here.
 
+## 1.2.4 - 2026-12-27
+
+- Update yt-dlp to 2026.12.12 and imageio-ffmpeg to 0.8.2 (FFmpeg 9.0 on
+  Apple Silicon and 9.0.2 on Intel). Include architecture-specific notices.
+- Show the bundled tool versions in Settings.
+- Use the new white and orange icon in the Dock, download header and About panel.
+
 ## 1.2.3 - 2026-09-27
 
 ### Added

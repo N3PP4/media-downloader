@@ -3,7 +3,15 @@
 Media Downloader is designed for direct distribution from GitHub Releases or
 a website. It does not require the Mac App Store.
 
-## Current development package
+## Trial release 1.2.4
+
+The trial ships as separate Apple Silicon and Intel ZIP archives. Each archive
+contains the signed app and both first-launch manuals. See the
+[release notes](RELEASE_NOTES_v1.2.4.md) for installation instructions.
+Verify each extracted app with `codesign --verify --deep --strict` and
+publish `SHA256SUMS.txt` alongside both ZIPs.
+
+## Local DMG builds
 
 Run:
 
@@ -18,8 +26,8 @@ Run:
 The outputs are:
 
 ```text
-dist/Media-Downloader-1.2.3-Apple-Silicon.dmg
-dist/Media-Downloader-1.2.3-Intel.dmg
+dist/Media-Downloader-1.2.4-Apple-Silicon.dmg
+dist/Media-Downloader-1.2.4-Intel.dmg
 ```
 
 Each DMG contains the application, an Applications shortcut, and a `Manuals`
@@ -49,7 +57,7 @@ Before publishing the download on a website:
 
 ## Supported Macs
 
-Version 1.2.3 supports macOS Monterey 12 or later. The app and FFmpeg are built
+Version 1.2.4 supports macOS Monterey 12 or later. The app and FFmpeg are built
 separately for arm64 and x86_64. The pinned upstream yt-dlp macOS executable is
 dual-architecture and is included unchanged because thinning its PyInstaller
 executable would invalidate its embedded archive. On the download page, direct

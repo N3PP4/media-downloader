@@ -23,27 +23,29 @@ to the original `bin/ytd` terminal tool.
 - Japanese and English interfaces
 - Bundled yt-dlp and FFmpeg in release builds
 
+## Version 1.2.4
+
+This build uses yt-dlp 2026.12.12 and imageio-ffmpeg 0.8.2. The FFmpeg
+executables are 9.0 for Apple Silicon and 9.0.2 for Intel. Settings shows
+the bundled versions. For icon alternatives, run
+`ICON_DESIGN=D ./scripts/build-app.sh arm64` with A, B (default), C or D.
+The Dock, download screen and About panel use the same artwork.
+
 ## Install the trial release
 
-Download the latest version from the
-[GitHub Releases page](https://github.com/N3PP4/media-downloader/releases),
-then choose the package that matches the Mac:
+Visit [GitHub Releases](https://github.com/N3PP4/media-downloader/releases)
+and select the package for your Mac. Version 1.2.4 uses ZIP archives.
 
-```text
-dist/Media-Downloader-1.2.3-Apple-Silicon.dmg
-dist/Media-Downloader-1.2.3-Intel.dmg
-```
+- **Apple silicon (M-series)** — `Media-Downloader-1.2.4-Apple-Silicon.zip`. Runs natively without Rosetta.
+- **Intel** — `Media-Downloader-1.2.4-Intel.zip`.
 
-Open the DMG and read the Japanese or English PDF in the included `Manuals`
-folder, then drag Media Downloader into Applications. The guide explains the
-first-launch Gatekeeper warning and the safe `Privacy & Security` procedure.
-Version 1.2.3 supports macOS Monterey 12 or later. In Settings > About,
+Quit any previous version, unzip the package and drag Media Downloader into
+Applications. The Japanese and English PDFs in `Manuals` cover first launch.
+Skip the DMG step when using ZIP packages.
+
+Version 1.2.4 supports macOS Monterey 12 or later. In Settings > About,
 "Check for updates" compares the installed version with published GitHub
-releases and opens the latest release page for downloading a newer DMG.
-
-- Choose **Apple Silicon** when About This Mac shows a Chip such as M1, M2,
-  M3, M4, or later.
-- Choose **Intel** when About This Mac shows an Intel Processor.
+releases and opens the download page when an update is available.
 
 This trial release is ad-hoc signed for testing, not notarized with an
 Apple Developer ID. Gatekeeper can warn when this build is transferred to a
