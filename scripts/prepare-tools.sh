@@ -5,27 +5,31 @@ repo_dir=${0:A:h:h}
 architecture=${1:-$(uname -m)}
 output_dir=${2:-"$repo_dir/.build/vendor-tools/$architecture"}
 download_dir="$repo_dir/.build/tool-downloads/$architecture"
-extract_dir="$repo_dir/.build/tool-extract/$architecture"
 
-yt_dlp_version="2026.08.19"
-imageio_version="0.6.0"
-yt_dlp_sha256="0f192b7ec147ab6288885d6351d9ab67367640029b4377576ef46dd79cf7b202"
+
+yt_dlp_version="2026.12.12"
+imageio_version="0.8.2"
+yt_dlp_sha256="1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5bbed619"
 yt_dlp_license_sha256="7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c"
-yt_dlp_third_party_sha256="472aefe951c7db35e1657c1d13fd337140511ed6f2b329205105ad441c5a02b7"
-ffmpeg_gpl_sha256="8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+yt_dlp_third_party_sha256="510233b06ab5222b087d3384ac82ee3f369fde9991fb71e08175d88b72383584"
+extract_dir="$repo_dir/.build/tool-extract/$architecture/$imageio_version"
 
 case "$architecture" in
     arm64)
-        wheel_platform="macosx_11_0_arm64"
-        wheel_sha256="b1ae3173414b5fc5f538a726c4e48ea97edc0d2cdc11f103afee655c463fa742"
-        ffmpeg_sha256="6d175a4743ca50256e89a8cdd731100f9cee33bd79aeea46894d209410dc6617"
-        ffmpeg_pattern="ffmpeg-macos-aarch64-*"
+        wheel_url="https://files.pythonhosted.org/packages/dc/4d/6dd3d55215c69761ffcdd5042ac761cc8b70f2777f363e0e7850336523d0/imageio_ffmpeg-0.8.2-py3-none-macosx_12_0_arm64.whl"
+        wheel_sha256="113f7c0b6ea4bbc67005ddb0d8b63ed27a35b01c13c79ea9c459442f627aa4f3"
+        ffmpeg_sha256="591260c945d0eef150e3bf82b0ef988bd36a9cecc18ff05d6679617159f0a95e"
+        ffmpeg_pattern="ffmpeg-macos-aarch64-v9.0"
+        ffmpeg_version="9.0"
+        gpl_version=2
         ;;
     x86_64)
-        wheel_platform="macosx_10_9_x86_64"
-        wheel_sha256="9d2baaf867088508d4a3458e61eeb30e945c4ad8016025545f66c4b5aaef0a61"
-        ffmpeg_sha256="4a4a968b98859588e98500ae25973d80a5ca5eed0724222b9f76360dcb72a001"
-        ffmpeg_pattern="ffmpeg-macos-x86_64-*"
+        wheel_url="https://files.pythonhosted.org/packages/9a/ba/3fec33193ac1ac28eb1a096d753955fa1db6cb09affc9eb935f3f6abbb2f/imageio_ffmpeg-0.8.2-py3-none-macosx_10_13_x86_64.whl"
+        wheel_sha256="f9cbd6416cf0238f0e94167d91b3326b22d4588eeae1fd788c2e7cac9fc0c7c5"
+        ffmpeg_sha256="a45b462cf91ed89148ae218c4577e30896485d7a6792c3673bcf5f823fa01b63"
+        ffmpeg_pattern="ffmpeg-macos-x86_64-v9.0.2"
+        ffmpeg_version="9.0.2"
+        gpl_version=3
         ;;
     *)
         echo "Unsupported architecture: $architecture" >&2
@@ -53,18 +57,7 @@ fi
 wheel_download="$download_dir/imageio_ffmpeg-$imageio_version.whl"
 if [[ ! -f "$wheel_download" ]]; then
     echo "Downloading the FFmpeg $architecture package…"
-    python3 -m pip download \
-        --disable-pip-version-check \
-        --no-deps \
-        --only-binary=:all: \
-        --platform "$wheel_platform" \
-        --python-version 311 \
-        --implementation py \
-        --abi none \
-        --dest "$download_dir" \
-        "imageio-ffmpeg==$imageio_version"
-    downloaded_wheel=$(find "$download_dir" -maxdepth 1 -name 'imageio_ffmpeg-*.whl' -print -quit)
-    mv "$downloaded_wheel" "$wheel_download"
+    curl --fail --location --show-error "$wheel_url" --output "$wheel_download"
 fi
 
 actual_wheel_sha=$(shasum -a 256 "$wheel_download" | awk '{print $1}')
@@ -73,9 +66,7 @@ if [[ "$actual_wheel_sha" != "$wheel_sha256" ]]; then
     exit 1
 fi
 
-if [[ ! -d "$extract_dir/imageio_ffmpeg" ]]; then
-    ditto -x -k "$wheel_download" "$extract_dir"
-fi
+ditto -x -k "$wheel_download" "$extract_dir"
 
 ffmpeg_source=$(find "$extract_dir/imageio_ffmpeg/binaries" -type f -name "$ffmpeg_pattern" -print -quit)
 if [[ -z "$ffmpeg_source" ]]; then
@@ -99,12 +90,12 @@ if [[ "$actual_ffmpeg_architecture" != "$architecture" ]]; then
     exit 1
 fi
 
-license_source=$(find "$extract_dir" -path '*imageio_ffmpeg-*.dist-info/LICENSE' -print -quit)
+license_source=$(find "$extract_dir" -path '*imageio_ffmpeg-*.dist-info/licenses/LICENSE' -print -quit)
 cp "$license_source" "$output_dir/imageio-ffmpeg-LICENSE.txt"
 
 yt_dlp_license="$download_dir/yt-dlp-$yt_dlp_version-LICENSE.txt"
 yt_dlp_third_party="$download_dir/yt-dlp-$yt_dlp_version-THIRD_PARTY_LICENSES.txt"
-ffmpeg_gpl="$download_dir/FFmpeg-COPYING.GPLv2.txt"
+ffmpeg_gpl="$repo_dir/Resources/Licenses/FFmpeg-COPYING.GPLv$gpl_version.txt"
 
 if [[ ! -f "$yt_dlp_license" ]]; then
     curl --fail --location --silent --show-error \
@@ -116,26 +107,17 @@ if [[ ! -f "$yt_dlp_third_party" ]]; then
         "https://raw.githubusercontent.com/yt-dlp/yt-dlp/$yt_dlp_version/THIRD_PARTY_LICENSES.txt" \
         --output "$yt_dlp_third_party"
 fi
-if [[ ! -f "$ffmpeg_gpl" ]]; then
-    curl --fail --location --silent --show-error \
-        "https://raw.githubusercontent.com/FFmpeg/FFmpeg/n7.1/COPYING.GPLv2" \
-        --output "$ffmpeg_gpl"
-fi
-
 [[ $(shasum -a 256 "$yt_dlp_license" | awk '{print $1}') == "$yt_dlp_license_sha256" ]] \
     || { echo "yt-dlp license checksum verification failed." >&2; exit 1; }
 [[ $(shasum -a 256 "$yt_dlp_third_party" | awk '{print $1}') == "$yt_dlp_third_party_sha256" ]] \
     || { echo "yt-dlp third-party license checksum verification failed." >&2; exit 1; }
-[[ $(shasum -a 256 "$ffmpeg_gpl" | awk '{print $1}') == "$ffmpeg_gpl_sha256" ]] \
-    || { echo "FFmpeg GPL license checksum verification failed." >&2; exit 1; }
-
 cp "$yt_dlp_license" "$output_dir/yt-dlp-LICENSE.txt"
 cp "$yt_dlp_third_party" "$output_dir/yt-dlp-THIRD_PARTY_LICENSES.txt"
-cp "$ffmpeg_gpl" "$output_dir/FFmpeg-COPYING.GPLv2.txt"
+cp "$ffmpeg_gpl" "$output_dir/FFmpeg-COPYING.GPL.txt"
 
 {
     echo "yt-dlp $yt_dlp_version"
-    echo "FFmpeg 7.1"
+    echo "FFmpeg $ffmpeg_version (GPLv$gpl_version+)"
     echo "imageio-ffmpeg $imageio_version"
     echo "architecture $architecture"
 } > "$output_dir/VERSIONS.txt"

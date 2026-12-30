@@ -71,6 +71,23 @@ struct ContentView: View {
     }
 }
 
+private struct AppMark: View {
+    private static let icon: NSImage? = {
+        guard let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") else { return nil }
+        return NSImage(contentsOf: url)
+    }()
+
+    var body: some View {
+        if let icon = Self.icon {
+            Image(nsImage: icon)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 54, height: 54)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 private struct DownloadView: View {
     private enum DownloadConfirmation: String, Identifiable {
         case conversion
@@ -116,24 +133,10 @@ private struct DownloadView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 16) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [Color.accentColor, Color.accentColor.opacity(0.65)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 58, height: 58)
-                Image(systemName: "arrow.down.to.line.compact")
-                    .font(.system(size: 27, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
-
+        HStack(spacing: 8) {
+            AppMark()
             Text(language.text(.appName))
-                .font(.system(size: 25, weight: .bold))
+                .font(.system(size: 23, weight: .semibold))
             Spacer()
         }
     }
@@ -651,9 +654,7 @@ private struct SettingsView: View {
                             updateSection
                         }
                         Spacer()
-                        Image(systemName: "arrow.down.circle.fill")
-                            .font(.system(size: 34))
-                            .foregroundStyle(.tint)
+                        AppMark()
                     }
                     .padding(.vertical, 4)
                 } label: {
@@ -728,13 +729,33 @@ private struct SettingsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    // Report the packaged version only if the bundled executable was selected.
+    private static let packagedVersions: [String: String] = {
+        guard let manifest = Bundle.main.url(forResource: "TOOL_VERSIONS", withExtension: "txt",
+                                             subdirectory: "licenses"),
+              let text = try? String(contentsOf: manifest, encoding: .utf8) else { return [:] }
+        var versions: [String: String] = [:]
+        for line in text.split(separator: "\n") {
+            let parts = line.split(separator: " ")
+            if parts.count >= 2 { versions[String(parts[0])] = String(parts[1]) }
+        }
+        return versions
+    }()
+
+    private func componentName(_ name: String, at location: URL?) -> String {
+        guard let location, let resources = Bundle.main.resourceURL,
+              location.standardizedFileURL == resources.appendingPathComponent("bin").appendingPathComponent(location.lastPathComponent).standardizedFileURL,
+              let version = Self.packagedVersions[name] else { return name }
+        return "\(name)  \(version)"
+    }
+
     private func componentRow(name: String, description: String, location: URL?) -> some View {
         HStack(spacing: 12) {
             Image(systemName: location == nil ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
                 .foregroundStyle(location == nil ? .orange : .green)
                 .font(.title3)
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).fontWeight(.medium)
+                Text(componentName(name, at: location)).fontWeight(.medium)
                 Text(description)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -758,7 +779,7 @@ private struct SettingsView: View {
     }
 
     private var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.3"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.4"
     }
 
     private var architectureName: String {

@@ -1,8 +1,8 @@
 import AppKit
 import Foundation
 
-guard CommandLine.arguments.count == 2 else {
-    fputs("usage: generate-icon.swift /path/to/AppIcon.iconset\n", stderr)
+guard CommandLine.arguments.count == 4 else {
+    fputs("usage: generate-icon.swift /path/to/AppIcon.iconset /path/to/tile.png /path/to/AppIcon.icns\n", stderr)
     exit(2)
 }
 
@@ -21,6 +21,11 @@ let outputs: [(Int, String)] = [
     (512, "icon_512x512.png"),
     (1024, "icon_512x512@2x.png")
 ]
+
+let artwork = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))
+guard let tile = NSBitmapImageRep(data: artwork)?.cgImage else {
+    throw NSError(domain: "IconGenerator", code: 3)
+}
 
 func drawIcon(size: Int) throws -> Data {
     guard let bitmap = NSBitmapImageRep(
@@ -47,69 +52,21 @@ func drawIcon(size: Int) throws -> Data {
     context.setShouldAntialias(true)
     context.setAllowsAntialiasing(true)
 
-    let outerRect = CGRect(x: 52, y: 52, width: 920, height: 920)
-    let outerPath = CGPath(
-        roundedRect: outerRect,
-        cornerWidth: 210,
-        cornerHeight: 210,
-        transform: nil
-    )
+    // Match the visual bounds of other Dock icons. Leave room for the shadow.
+    let edge: CGFloat = size <= 32 ? 864 : 824
+    let inset = (1024 - edge) / 2
+    let rect = CGRect(x: inset, y: inset, width: edge, height: edge)
+    let outline = CGPath(roundedRect: rect, cornerWidth: edge * 0.31,
+                         cornerHeight: edge * 0.31, transform: nil)
     context.saveGState()
-    context.addPath(outerPath)
-    context.clip()
-    let colors = [
-        NSColor(calibratedRed: 0.35, green: 0.40, blue: 1.0, alpha: 1).cgColor,
-        NSColor(calibratedRed: 0.20, green: 0.47, blue: 0.96, alpha: 1).cgColor,
-        NSColor(calibratedRed: 0.08, green: 0.72, blue: 0.65, alpha: 1).cgColor
-    ] as CFArray
-    let gradient = CGGradient(
-        colorsSpace: CGColorSpaceCreateDeviceRGB(),
-        colors: colors,
-        locations: [0, 0.52, 1]
-    )!
-    context.drawLinearGradient(
-        gradient,
-        start: CGPoint(x: 120, y: 930),
-        end: CGPoint(x: 900, y: 90),
-        options: []
-    )
+    context.setShadow(offset: CGSize(width: 0, height: -0.016 * CGFloat(size)),
+                      blur: 0.024 * CGFloat(size), color: NSColor.black.withAlphaComponent(0.23).cgColor)
+    context.setFillColor(NSColor.black.withAlphaComponent(0.75).cgColor)
+    context.addPath(outline)
+    context.fillPath()
     context.restoreGState()
-
-    context.setFillColor(NSColor.white.withAlphaComponent(0.12).cgColor)
-    context.fillEllipse(in: CGRect(x: 202, y: 202, width: 620, height: 620))
-
-    context.setShadow(offset: CGSize(width: 0, height: -22), blur: 24, color: NSColor.black.withAlphaComponent(0.25).cgColor)
-    context.setFillColor(NSColor.white.cgColor)
-    context.addPath(CGPath(roundedRect: CGRect(x: 434, y: 396, width: 156, height: 390), cornerWidth: 78, cornerHeight: 78, transform: nil))
-    context.fillPath()
-
-    let arrow = CGMutablePath()
-    arrow.move(to: CGPoint(x: 306, y: 582))
-    arrow.addLine(to: CGPoint(x: 718, y: 582))
-    arrow.addCurve(
-        to: CGPoint(x: 748, y: 509),
-        control1: CGPoint(x: 756, y: 582),
-        control2: CGPoint(x: 775, y: 536)
-    )
-    arrow.addLine(to: CGPoint(x: 542, y: 303))
-    arrow.addCurve(
-        to: CGPoint(x: 482, y: 303),
-        control1: CGPoint(x: 525, y: 286),
-        control2: CGPoint(x: 499, y: 286)
-    )
-    arrow.addLine(to: CGPoint(x: 276, y: 509))
-    arrow.addCurve(
-        to: CGPoint(x: 306, y: 582),
-        control1: CGPoint(x: 249, y: 536),
-        control2: CGPoint(x: 268, y: 582)
-    )
-    arrow.closeSubpath()
-    context.addPath(arrow)
-    context.fillPath()
-
-    context.addPath(CGPath(roundedRect: CGRect(x: 268, y: 172, width: 488, height: 92), cornerWidth: 46, cornerHeight: 46, transform: nil))
-    context.fillPath()
-
+    context.interpolationQuality = .high
+    context.draw(tile, in: rect)
     NSGraphicsContext.restoreGraphicsState()
 
     guard let png = bitmap.representation(using: .png, properties: [:]) else {
@@ -121,4 +78,20 @@ func drawIcon(size: Int) throws -> Data {
 for (size, filename) in outputs {
     let data = try drawIcon(size: size)
     try data.write(to: outputDirectory.appendingPathComponent(filename), options: .atomic)
+}
+
+// Write the PNG-backed ICNS entries directly so headless builds work as well.
+func entry(_ kind: String, _ payload: Data) -> Data {
+    var length = UInt32(payload.count + 8).bigEndian
+    return Data(kind.utf8) + withUnsafeBytes(of: &length) { Data($0) } + payload
+}
+let codes = ["icp4", "ic11", "icp5", "ic12", "ic07", "ic13", "ic08", "ic14", "ic09", "ic10"]
+var icons = Data()
+for (code, output) in zip(codes, outputs) {
+    icons += entry(code, try Data(contentsOf: outputDirectory.appendingPathComponent(output.1)))
+}
+let iconURL = URL(fileURLWithPath: CommandLine.arguments[3])
+try entry("icns", icons).write(to: iconURL, options: .atomic)
+guard let check = NSImage(contentsOf: iconURL), check.isValid else {
+    throw NSError(domain: "IconGenerator", code: 4)
 }

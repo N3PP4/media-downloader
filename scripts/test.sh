@@ -22,6 +22,7 @@ for architecture in $architectures; do
     swift build --package-path "$repo_dir" --arch "$architecture" --product MediaDownloaderAppIntegrationRunner
     swift build --package-path "$repo_dir" --arch "$architecture" --product MediaDownloaderUISnapshot
 
+    "$repo_dir/scripts/generate-icon.sh" "$build_dir/AppIcon.icns"
     "$build_dir/MediaDownloaderCoreTestsRunner"
     "$repo_dir/scripts/prepare-tools.sh" "$architecture" "$tools_dir"
     "$build_dir/MediaDownloaderAppIntegrationRunner" --check-quality-labels
